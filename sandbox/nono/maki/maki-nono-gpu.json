@@ -13,6 +13,10 @@
   },
   "env_credentials": {
     "openrouter_api_key": "OPENROUTER_API_KEY",
-    "mistral_api_key": "MISTRAL_API_KEY"
+    "mistral_api_key": "MISTRAL_API_KEY",
+    "env://ANTHROPIC_API_KEY": "ANTHROPIC_API_KEY",
+    "env://EXA_API_KEY": "EXA_API_KEY",
+    "env://FIRECRAWL_API_KEY": "FIRECRAWL_API_KEY",
+    "env://USPTO_API_KEY": "USPTO_API_KEY"
   }
 }

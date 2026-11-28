@@ -7,13 +7,11 @@
   },
   "groups": {
     "include": [
-      "claude_code_linux",
-      "claude_cache_linux"
+      "claude_code_linux"
     ]
   },
   "filesystem": {
     "allow": [
-      "$HOME/.cache/claude",
       "$XDG_STATE_HOME/claude/locks",
       "/tmp/claude-$UID"
     ],
@@ -35,9 +33,19 @@
           { "method": "GET", "path": "/v1/oauth/hello" },
           { "method": "POST", "path": "/v1/oauth/token" }
         ]
-      }
+      },
+      "api.anthropic.com",
+      "api.exa.ai",
+      "api.firecrawl.dev",
+      "developer.uspto.gov"
     ],
     "listen_port": [0]
+  },
+  "env_credentials": {
+    "env://ANTHROPIC_API_KEY": "ANTHROPIC_API_KEY",
+    "env://EXA_API_KEY": "EXA_API_KEY",
+    "env://FIRECRAWL_API_KEY": "FIRECRAWL_API_KEY",
+    "env://USPTO_API_KEY": "USPTO_API_KEY"
   },
   "open_urls": {
     "allow_origins": [

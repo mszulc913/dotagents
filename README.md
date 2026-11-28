@@ -14,7 +14,13 @@ runs without its own sandbox; nono still confines it.
 The `maki-nono` launcher starts Maki with `--yolo`, so Maki skips permission
 prompts; nono still confines it.
 
-The `dev-nono` profile lets test servers bind and connect on ephemeral
+Both launchers accept `--allow-all-domains`, which allows all domains through
+the nono proxy for that session.
+
+The `dev-nono` profile gives read and write access to all of `~/.cache`, so
+sandboxed agents share package and model caches with the host.
+
+The `dev-nono` profile also lets test servers bind and connect on ephemeral
 loopback ports: 32768-60999 on Linux and any localhost port on macOS. Linux
 Landlock matches only the port, so direct TCP to other hosts on those ports
 is also allowed.

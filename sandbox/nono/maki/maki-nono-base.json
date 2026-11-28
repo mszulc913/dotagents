@@ -6,9 +6,6 @@
     "description": "Maki runtime paths, shared by maki-nono and maki-nono-gpu"
   },
   "filesystem": {
-    "allow": [
-      "$XDG_CACHE_HOME/maki"
-    ],
     "read": [
       "$XDG_CONFIG_HOME/maki"
     ],
@@ -27,7 +24,11 @@
     "allow_domain": [
       "models.dev",
       "auth.openai.com",
-      "chatgpt.com"
+      "chatgpt.com",
+      "api.anthropic.com",
+      "api.exa.ai",
+      "api.firecrawl.dev",
+      "developer.uspto.gov"
     ],
     "listen_port": [1455]
   }

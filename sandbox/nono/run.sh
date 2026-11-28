@@ -9,6 +9,7 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}"
 profile="$agent-nono"
 gpu_args=()
 push_args=()
+net_args=()
 agent_args=()
 gpu=false
 push=false
@@ -16,6 +17,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --gpu) gpu=true; shift ;;
     --push) push=true; shift ;;
+    --allow-all-domains) net_args=(--allow-domain '*'); shift ;;
     *) break ;;
   esac
 done
@@ -29,13 +31,12 @@ fi
 
 case "$agent" in
   claude)
-    mkdir -p "$HOME/.cache/claude" "$state/claude/locks"
+    mkdir -p "$state/claude/locks"
     mkdir -m 700 -p "/tmp/claude-$(id -u)"
     [ -z "${XDG_RUNTIME_DIR:-}" ] || mkdir -m 700 -p "$XDG_RUNTIME_DIR/cc-socks"
     agent_args=(--dangerously-skip-permissions)
     ;;
   maki)
-    mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/maki"
     if [ "$profile" = maki-nono-gpu ]; then
       mkdir -p "$state/maki"
     fi
@@ -83,7 +84,7 @@ check_maki_update() {
 [ "$agent" != maki ] || check_maki_update
 
 chrome_tmp="$state/nono-chrome-tmp"
-mkdir -p "$state/$profile" "$HOME/.cache/chrome-devtools-mcp/chrome-profile" "$chrome_tmp"
+mkdir -p "$state/$profile" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.cache/chrome-devtools-mcp/chrome-profile" "$chrome_tmp"
 export TMPDIR="$chrome_tmp"
 
 if [ "$push" = true ]; then
@@ -102,7 +103,7 @@ if [ "$push" = true ]; then
 fi
 
 cwd_args=(--allow-cwd)
-if ! preflight="$(nono run -s --profile "$profile" "${gpu_args[@]}" "${push_args[@]}" --allow-cwd --dry-run -- true 2>&1)"; then
+if ! preflight="$(nono run -s --profile "$profile" "${gpu_args[@]}" "${push_args[@]}" "${net_args[@]}" --allow-cwd --dry-run -- true 2>&1)"; then
   case "$preflight" in
     *"deny-overlap is not enforceable"*)
       echo "warning: not granting '$PWD': it contains paths denied by the profile; run from a project directory to grant cwd access" >&2
@@ -115,4 +116,4 @@ if ! preflight="$(nono run -s --profile "$profile" "${gpu_args[@]}" "${push_args
   esac
 fi
 
-exec nono run --profile "$profile" "${gpu_args[@]}" "${push_args[@]}" "${cwd_args[@]}" -- "$agent" "${agent_args[@]}" "$@"
+exec nono run --profile "$profile" "${gpu_args[@]}" "${push_args[@]}" "${net_args[@]}" "${cwd_args[@]}" -- "$agent" "${agent_args[@]}" "$@"

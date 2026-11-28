@@ -23,18 +23,13 @@
   "filesystem": {
     "allow": [
       "$HOME/git",
-      "$HOME/.cache/uv",
+      "$HOME/.cache",
+      "$XDG_CACHE_HOME",
       "$HOME/.local/share/uv/python",
-      "$HOME/.cache/pip",
       "$HOME/.npm",
-      "$HOME/.cache/pnpm",
       "$HOME/.local/share/pnpm/store",
       "$HOME/.cargo/registry",
       "$HOME/.cargo/git",
-      "$HOME/.cache/huggingface",
-      "$HOME/.cache/torch",
-      "$XDG_CACHE_HOME/ricky",
-      "$HOME/.cache/torch_extensions",
       "$HOME/.triton",
       "$HOME/.nv"
     ],
