@@ -35,17 +35,12 @@
         ]
       },
       "api.anthropic.com",
+      "mcp-proxy.anthropic.com",
       "api.exa.ai",
       "api.firecrawl.dev",
       "developer.uspto.gov"
     ],
     "listen_port": [0]
-  },
-  "env_credentials": {
-    "env://ANTHROPIC_API_KEY": "ANTHROPIC_API_KEY",
-    "env://EXA_API_KEY": "EXA_API_KEY",
-    "env://FIRECRAWL_API_KEY": "FIRECRAWL_API_KEY",
-    "env://USPTO_API_KEY": "USPTO_API_KEY"
   },
   "open_urls": {
     "allow_origins": [

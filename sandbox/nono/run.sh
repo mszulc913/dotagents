@@ -84,7 +84,8 @@ check_maki_update() {
 [ "$agent" != maki ] || check_maki_update
 
 chrome_tmp="$state/nono-chrome-tmp"
-mkdir -p "$state/$profile" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.cache/chrome-devtools-mcp/chrome-profile" "$chrome_tmp"
+log_dir="$state/nono/logs"
+mkdir -p "$state/$profile" "$log_dir" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.cache/chrome-devtools-mcp/chrome-profile" "$chrome_tmp"
 export TMPDIR="$chrome_tmp"
 
 if [ "$push" = true ]; then
@@ -116,4 +117,4 @@ if ! preflight="$(nono run -s --profile "$profile" "${gpu_args[@]}" "${push_args
   esac
 fi
 
-exec nono run --profile "$profile" "${gpu_args[@]}" "${push_args[@]}" "${net_args[@]}" "${cwd_args[@]}" -- "$agent" "${agent_args[@]}" "$@"
+exec nono run --log-file "$log_dir/$profile.log" --profile "$profile" "${gpu_args[@]}" "${push_args[@]}" "${net_args[@]}" "${cwd_args[@]}" -- "$agent" "${agent_args[@]}" "$@"
