@@ -1,0 +1,14 @@
+{
+  "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
+  "meta": {
+    "name": "approval-nono-base",
+    "version": "1.0.0",
+    "description": "Ask in a desktop dialog before a connection to a host outside the allowlist"
+  },
+  "network": {
+    "approval_backends": {
+      "dialog": { "type": "webhook", "url": "unix://$XDG_RUNTIME_DIR/nono-approval/approval.sock" }
+    },
+    "approval_defaults": { "backend": "dialog" }
+  }
+}

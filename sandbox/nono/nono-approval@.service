@@ -1,0 +1,7 @@
+[Unit]
+Description=nono network approval dialog
+
+[Service]
+ExecStart=%h/.local/bin/nono-approval
+StandardInput=socket
+StandardError=journal

@@ -23,11 +23,15 @@ Targets:
            a 'maki-sbx' zsh alias and sources it from .zshrc. Set SBX_NO_CACHE
            to rebuild the image layers and upgrade the bundled maki.
   nono     copies the nono profiles into nono's profile folder, the
-           claude-nono and maki-nono launchers and the nono-ssh helper to
-           ~/.local/bin, and links AGENTS.md + skills/ into the sandboxed
-           Claude config folders. These are copies, not links: the sandbox can
-           write ~/git, so it must not edit its policy. Add --push to a launcher
-           to allow git push through the nono proxy.
+           claude-nono and maki-nono launchers and the nono-ssh and
+           nono-approval helpers to ~/.local/bin, and links AGENTS.md +
+           skills/ into the sandboxed Claude config folders. These are copies,
+           not links: the sandbox can write ~/git, so it must not edit its
+           policy. Add --push to a launcher to allow git push through the nono
+           proxy. It also enables a systemd user socket for nono-approval. A
+           connection to a host outside the allowlist then opens a PyQt5
+           dialog: allow once, allow for the session, or deny. To use the
+           keyboard, press Enter, select a button, and press Enter again.
   all      all of the above
 
 Without a target, install.sh asks about each target. An empty answer, or no
@@ -489,6 +493,58 @@ install_sbx_rc() {
   report_changed sbx zshrc "source line added"
 }
 
+install_approval_profile() {
+  local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" rendered="" status=0
+
+  rendered="$(mktemp)" &&
+    sed 's|\$XDG_RUNTIME_DIR|'"$runtime"'|g' "$NONO_SRC/approval-nono-base.json.in" > "$rendered" || {
+    report_failed nono "profile approval-nono-base" "failed to render"
+    rm -f "$rendered"
+    return 1
+  }
+  install_copy nono "profile approval-nono-base" "$rendered" \
+    "$DEST_HOME/.config/nono/profiles/approval-nono-base.json" 644 || status=$?
+  rm -f "$rendered"
+  return "$status"
+}
+
+start_approval_socket() {
+  local units_changed="$1" unit=nono-approval.socket
+
+  if [ "$DEST_HOME" != "$HOME" ]; then
+    report_skipped nono "approval socket" "skipped: systemd reads units only from \$HOME"
+    return 0
+  fi
+  command -v systemctl >/dev/null || {
+    report_skipped nono "approval socket" "skipped: systemctl not found"
+    return 0
+  }
+  if [ "$units_changed" = false ] && systemctl --user is-enabled --quiet "$unit" 2>/dev/null \
+    && systemctl --user is-active --quiet "$unit"; then
+    report_unchanged nono "approval socket" "already running"
+    return 0
+  fi
+  systemctl --user daemon-reload &&
+    systemctl --user enable --quiet "$unit" &&
+    systemctl --user restart "$unit" || {
+    report_failed nono "approval socket" "failed to start $unit"
+    return 1
+  }
+  report_changed nono "approval socket" "started"
+}
+
+install_approval() {
+  local before="$CHANGED" units_changed=false unit
+
+  install_copy nono "approval helper" "$NONO_SRC/nono-approval" "$DEST_HOME/.local/bin/nono-approval" 755 || record $?
+  for unit in nono-approval.socket nono-approval@.service; do
+    install_copy nono "unit $unit" "$NONO_SRC/$unit" "$DEST_HOME/.config/systemd/user/$unit" 644 || record $?
+  done
+  [ "$CHANGED" -eq "$before" ] || units_changed=true
+  start_approval_socket "$units_changed" || record $?
+  install_approval_profile || record $?
+}
+
 install_nono() {
   local state="$DEST_HOME/.local/state" file dir name
 
@@ -502,6 +558,7 @@ install_nono() {
     install_copy nono "launcher $name" "$NONO_SRC/run.sh" "$DEST_HOME/.local/bin/$name" 755 || record $?
   done
   install_copy nono "ssh helper" "$NONO_SRC/nono-ssh" "$DEST_HOME/.local/bin/nono-ssh" 755 || record $?
+  install_approval
 
   install_tool claude-nono     "$state/claude-nono/CLAUDE.md"     "$state/claude-nono/skills"
   install_tool claude-nono-gpu "$state/claude-nono-gpu/CLAUDE.md" "$state/claude-nono-gpu/skills"

@@ -1,10 +1,10 @@
 {
   "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
-  "extends": "default",
+  "extends": ["default", "approval-nono-base"],
   "meta": {
     "name": "dev-nono",
     "version": "1.0.0",
-    "description": "Dev sandbox: ~/git, dev caches, env and network allowlists, AF_UNIX isolation"
+    "description": "Dev sandbox: ~/git, dev caches, env and network allowlists, a dialog for other hosts, AF_UNIX isolation"
   },
   "groups": {
     "include": [

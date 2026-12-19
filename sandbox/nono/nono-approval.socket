@@ -1,0 +1,11 @@
+[Unit]
+Description=nono network approval dialog
+
+[Socket]
+ListenStream=%t/nono-approval/approval.sock
+SocketMode=0600
+DirectoryMode=0700
+Accept=yes
+
+[Install]
+WantedBy=sockets.target
