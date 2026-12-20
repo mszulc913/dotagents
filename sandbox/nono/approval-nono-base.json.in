@@ -2,8 +2,7 @@
   "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
   "meta": {
     "name": "approval-nono-base",
-    "version": "1.0.0",
-    "description": "Ask in a desktop dialog before a connection to a host outside the allowlist"
+    "description": "Desktop dialog for hosts outside the allowlist"
   },
   "network": {
     "approval_backends": {

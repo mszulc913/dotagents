@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
+  "meta": {
+    "name": "gpu-nono-base",
+    "description": "GPU render nodes and the CUDA toolkit"
+  },
+  "allow_gpu": true,
+  "filesystem": {
+    "read": [
+      "/usr/local/cuda*"
+    ]
+  }
+}

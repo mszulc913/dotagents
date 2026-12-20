@@ -6,14 +6,18 @@ if [ -z "$proxy" ]; then
   echo "nono-ssh: HTTPS_PROXY is not set" >&2
   exit 1
 fi
-proxy="${proxy#*://}"
-proxy="${proxy##*@}"
+: "${GIT_SSH_KNOWN_HOSTS:?nono-ssh: GIT_SSH_KNOWN_HOSTS is not set}"
 
-known_hosts="${GIT_SSH_KNOWN_HOSTS:-$HOME/.local/state/nono-ssh/known_hosts}"
+proxy="${proxy#*://}"
+proxy="${proxy%/}"
+case "$proxy" in
+  *@*) auth=",proxyauth=${proxy%@*}" proxy="${proxy##*@}" ;;
+  *) auth="" ;;
+esac
 
 exec ssh -F /dev/null \
-  -o "ProxyCommand=nc -X connect -x $proxy %h %p" \
-  -o "UserKnownHostsFile=$known_hosts" \
+  -o "ProxyCommand=socat - PROXY:${proxy%:*}:%h:%p,proxyport=${proxy##*:}$auth" \
+  -o "UserKnownHostsFile=$GIT_SSH_KNOWN_HOSTS" \
   -o StrictHostKeyChecking=accept-new \
   -o IdentityFile=none \
   -o BatchMode=yes \

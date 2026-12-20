@@ -15,46 +15,36 @@ usage() {
 Usage: install.sh [target...] [-f|--force] [-v|--verbose] [-H|--home <dir>] [-h|--help]
 
 Targets:
-  skills   AGENTS.md + skills/ into the config folders of claude, codex,
-           pi, maki and opencode
-  mcp      copies the Maki MCP config to ~/.config/maki/mcp.toml, replacing
-           an existing file only after confirmation
-  sbx      builds the maki sandbox image, sets the openrouter secret, installs
-           a 'maki-sbx' zsh alias and sources it from .zshrc. Set SBX_NO_CACHE
-           to rebuild the image layers and upgrade the bundled maki.
-  nono     copies the nono profiles into nono's profile folder, the
-           claude-nono and maki-nono launchers and the nono-ssh and
-           nono-approval helpers to ~/.local/bin, and links AGENTS.md +
-           skills/ into the sandboxed Claude config folders. These are copies,
-           not links: the sandbox can write ~/git, so it must not edit its
-           policy. Add --push to a launcher to allow git push through the nono
-           proxy. It also enables a systemd user socket for nono-approval. A
-           connection to a host outside the allowlist then opens a PyQt5
-           dialog: allow once, allow for the session, or deny. To use the
-           keyboard, press Enter, select a button, and press Enter again.
-  all      all of the above
+  skills  links AGENTS.md and each skill into the claude, codex, pi, maki and
+          opencode config folders; other skills there stay
+  mcp     copies the Maki MCP config to ~/.config/maki/mcp.toml
+  sbx     builds the maki sandbox image, sets the openrouter secret from
+          $OPENROUTER_API_KEY, removes the existing maki sandboxes, and adds a
+          maki-sbx alias sourced from ~/.zshrc. SBX_NO_CACHE=1 rebuilds all
+          layers and upgrades maki.
+  nono    copies the nono profiles, the claude-nono and maki-nono launchers and
+          the nono-ssh and nono-approval helpers, links AGENTS.md and skills
+          for the sandboxed Claude, and starts the nono-approval socket.
+          The copies keep the sandbox from editing its own policy. The
+          sandbox can write the cwd, not the rest of ~/git, and keeps its
+          tool caches in ~/.cache/dev-nono.
+          Launcher flags: --gpu (CUDA), --push (git push and gh; the proxy
+          adds the gh token), --allow-all-domains. A host outside the
+          allowlist opens a dialog: allow once, deny, or allow for the session.
+  all     all of the above
 
-Without a target, install.sh asks about each target. An empty answer, or no
-terminal to ask on, installs it.
+Without a target, install.sh asks about each one; an empty answer installs it.
 
-For skills, the target skills folder is kept as-is. Only entries that
-collide with a skill from this repo are replaced. An empty folder is
-created if missing.
+  -f, --force       Replace changed files without asking
+  -v, --verbose     Also list items that are up to date
+  -H, --home <dir>  Install into <dir> instead of $HOME
+  -h, --help        Show this help
 
-  -f, --force         Replace existing files and dirs without asking. A real
-                      file or dir moves to <dest>.bak.<timestamp>; a symlink
-                      is removed.
-  -v, --verbose       Also list items that are already up to date
-  -H, --home <dir>    Base the targets on <dir> instead of $HOME
-  -h, --help          Show this help
+Without --force, install.sh asks before it replaces a file and shows the diff
+of a copied file. An empty answer or no terminal keeps the file. A replaced
+file moves to <dest>.bak.<timestamp> without its exec bit.
 
-Each target prints a summary line such as 'nono: 2 changed, 16 unchanged'.
-Changed items print below the summary. Unchanged items print only with --verbose.
-
-Without --force, every existing file or dir asks for confirmation. An empty
-answer, or no terminal to ask on, keeps the existing file.
-
-Exit status: 0 all targets are installed, 1 a target failed, 2 a target was kept.
+Exit status: 0 success, 1 error, 2 an existing file was kept.
 USAGE
 }
 
@@ -77,6 +67,8 @@ UNCHANGED=0
 KEPT=0
 SKIPPED=0
 FAILS=0
+FAILED=false
+DECLINED=false
 
 begin_group() {
   GROUP="$1"
@@ -103,6 +95,8 @@ end_group() {
     echo "$GROUP: $summary"
   fi
   [ -z "$DETAILS" ] || printf '%s' "$DETAILS"
+  [ "$FAILS" -eq 0 ] || FAILED=true
+  [ "$KEPT" -eq 0 ] || DECLINED=true
 }
 
 short_path() {
@@ -146,10 +140,6 @@ report_skipped() {
   add_detail "$1" "$2" "$3"
 }
 
-report_note() {
-  add_detail "$1" "$2" "$3"
-}
-
 report_failed() {
   FAILS=$((FAILS + 1))
   BACKUP=""
@@ -168,6 +158,12 @@ ask() {
     y|Y|yes|YES) return 0 ;;
   esac
   return 1
+}
+
+show_diff() {
+  { exec 3>/dev/tty; } 2>/dev/null || return 0
+  diff -u -- "$1" "$2" >&3 || true
+  exec 3>&-
 }
 
 describe_target() {
@@ -249,9 +245,12 @@ is_current_link() {
 }
 
 confirm_replace() {
-  local tool="$1" label="$2" dest="$3"
+  local tool="$1" label="$2" dest="$3" src="${4:-}"
 
   [ "$FORCE" != true ] || return 0
+  if [ -n "$src" ] && [ -f "$dest" ]; then
+    show_diff "$dest" "$src"
+  fi
   ask "[$GROUP] $(detail_label "$tool" "$label"): $(short_path "$dest") exists. Replace? [y/N]" n && return 0
 
   report_kept "$tool" "$label" "kept existing"
@@ -259,23 +258,32 @@ confirm_replace() {
 }
 
 clear_dest() {
-  local tool="$1" label="$2" dest="$3"
+  local dest="$1" backup="$1.bak.$TIMESTAMP" attempt=1
 
   BACKUP=""
-
   if [ -L "$dest" ]; then
-    rm -f "$dest" || return 1
-    return 0
+    rm -f "$dest"
+    return
   fi
 
-  local backup="$dest.bak.$TIMESTAMP" attempt=1
   while path_exists "$backup"; do
     backup="$dest.bak.$TIMESTAMP-$attempt"
     attempt=$((attempt + 1))
   done
 
   mv "$dest" "$backup" || return 1
+  [ -d "$backup" ] || chmod a-x "$backup" || return 1
   BACKUP="$(basename "$backup")"
+}
+
+replace_dest() {
+  local tool="$1" label="$2" dest="$3" src="${4:-}"
+
+  confirm_replace "$tool" "$label" "$dest" "$src" || return 1
+  clear_dest "$dest" || {
+    report_failed "$tool" "$label" "failed to replace $(short_path "$dest")"
+    return 1
+  }
 }
 
 install_link() {
@@ -288,16 +296,12 @@ install_link() {
 
   if path_exists "$dest"; then
     action="replaced"
-    confirm_replace "$tool" "$label" "$dest" || return 2
-    clear_dest "$tool" "$label" "$dest" || {
-      report_failed "$tool" "$label" "failed to replace $(short_path "$dest")"
-      return 1
-    }
+    replace_dest "$tool" "$label" "$dest" || return 0
   fi
 
   mkdir -p "$(dirname "$dest")" && ln -s "$src" "$dest" || {
     report_failed "$tool" "$label" "failed to link $(short_path "$dest")"
-    return 1
+    return 0
   }
   report_changed "$tool" "$label" "$action"
 }
@@ -312,31 +316,33 @@ install_copy() {
 
   if path_exists "$dest"; then
     action="replaced"
-    confirm_replace "$tool" "$label" "$dest" || return 2
-    clear_dest "$tool" "$label" "$dest" || {
-      report_failed "$tool" "$label" "failed to replace $(short_path "$dest")"
-      return 1
-    }
+    replace_dest "$tool" "$label" "$dest" "$src" || return 0
   fi
 
   mkdir -p "$(dirname "$dest")" && install -m "$mode" "$src" "$dest" || {
     report_failed "$tool" "$label" "failed to copy $(short_path "$dest")"
-    return 1
+    return 0
   }
   report_changed "$tool" "$label" "$action"
 }
 
-FAILED=false
-DECLINED=false
-record() {
-  case "$1" in
-    2) DECLINED=true ;;
-    *) FAILED=true ;;
-  esac
+install_generated() {
+  local tool="$1" label="$2" content="$3" dest="$4" mode="$5" file
+
+  file="$(mktemp)" || {
+    report_failed "$tool" "$label" "failed to create a temp file"
+    return 0
+  }
+  if printf '%s\n' "$content" > "$file"; then
+    install_copy "$tool" "$label" "$file" "$dest" "$mode"
+  else
+    report_failed "$tool" "$label" "failed to render"
+  fi
+  rm -f "$file"
 }
 
 install_skills() {
-  local tool="$1" dest="$2" entry name status=0
+  local tool="$1" dest="$2" entry
 
   if is_current_link "$dest" "$SKILLS_SRC"; then
     report_unchanged "$tool" skills "already linked ($(short_path "$dest"))"
@@ -344,31 +350,24 @@ install_skills() {
   fi
 
   if path_exists "$dest" && { [ ! -d "$dest" ] || [ -L "$dest" ]; }; then
-    confirm_replace "$tool" skills "$dest" || return 2
-    clear_dest "$tool" skills "$dest" || {
-      report_failed "$tool" skills "failed to replace $(short_path "$dest")"
-      return 1
-    }
+    replace_dest "$tool" skills "$dest" || return 0
   fi
 
   mkdir -p "$dest" || {
     report_failed "$tool" skills "failed to create $(short_path "$dest")"
-    return 1
+    return 0
   }
 
   for entry in "$SKILLS_SRC"/*; do
     [ -e "$entry" ] || continue
-    name="$(basename "$entry")"
-    install_link "$tool" "skills/$name" "$entry" "$dest/$name" || status=$?
+    install_link "$tool" "skills/$(basename "$entry")" "$entry" "$dest/$(basename "$entry")"
   done
-
-  return "$status"
 }
 
 install_tool() {
   local tool="$1" instructions_dest="$2" skills_dest="$3"
-  install_link "$tool" instructions "$INSTRUCTIONS_SRC" "$instructions_dest" || record $?
-  install_skills "$tool" "$skills_dest" || record $?
+  install_link "$tool" instructions "$INSTRUCTIONS_SRC" "$instructions_dest"
+  install_skills "$tool" "$skills_dest"
 }
 
 install_all_tools() {
@@ -380,7 +379,7 @@ install_all_tools() {
 }
 
 install_mcp() {
-  install_copy mcp config "$MAKI_MCP_SRC" "$DEST_HOME/.config/maki/mcp.toml" 644 || record $?
+  install_copy mcp config "$MAKI_MCP_SRC" "$DEST_HOME/.config/maki/mcp.toml" 644
 }
 
 build_sbx() {
@@ -395,10 +394,7 @@ build_sbx() {
 
   local args=()
   [ -z "${SBX_NO_CACHE:-}" ] || args=(--no-cache)
-  "$SBX_SRC/build.sh" "${args[@]}" || {
-    report_failed sbx build "failed"
-    return 1
-  }
+  "$SBX_SRC/build.sh" "${args[@]}" || report_failed sbx build "failed"
 }
 
 set_sbx_secret() {
@@ -414,60 +410,31 @@ set_sbx_secret() {
     report_skipped sbx secret "skipped: OPENROUTER_API_KEY not set"
     return 0
   fi
-  printf '%s' "$OPENROUTER_API_KEY" | sbx secret set openrouter || {
+  if printf '%s' "$OPENROUTER_API_KEY" | sbx secret set openrouter; then
+    report_changed sbx secret "set"
+  else
     report_failed sbx secret "failed"
-    return 1
-  }
-  report_changed sbx secret "set"
+  fi
 }
 
-report_stale_sandboxes() {
+remove_maki_sandboxes() {
   command -v sbx >/dev/null || return 0
 
-  local stale
-  stale="$(sbx ls 2>/dev/null | awk '$2 == "maki" { print $1 }')"
-  [ -n "$stale" ] || return 0
+  local names list
+  names="$(sbx ls 2>/dev/null | awk '$2 == "maki" { print $1 }')"
+  [ -n "$names" ] || return 0
+  list="$(printf '%s' "$names" | tr '\n' ' ')"
+  list="${list% }"
 
-  local names
-  names="$(printf '%s' "$stale" | tr '\n' ' ')"
-  report_note sbx sandboxes "stale spec: $names"
-  if [ "$FORCE" = true ] || confirm_replace sbx sandboxes "maki sandboxes"; then
-    printf '%s\n' "$stale" | xargs -r sbx rm --force >/dev/null || report_failed sbx sandboxes "some removals failed"
-    report_changed sbx sandboxes "removed"
-  else
-    record 2
+  if [ "$FORCE" != true ] && ! ask "[sbx] remove the maki sandboxes $list so they use the new image? [y/N]" n; then
+    report_kept sbx sandboxes "kept $list"
+    return 0
   fi
-}
-
-install_sbx() {
-  build_sbx || record $?
-  set_sbx_secret || record $?
-
-  local alias_dest="$DEST_HOME/.config/dotagents/maki-sbx.zsh"
-  local line="alias maki-sbx='$SBX_SRC/run.sh'"
-
-  if [ -f "$alias_dest" ] && ! [ -L "$alias_dest" ] && [ "$(cat "$alias_dest")" = "$line" ]; then
-    report_unchanged sbx alias "already installed ($(short_path "$alias_dest"))"
-  elif path_exists "$alias_dest" && ! confirm_replace sbx alias "$alias_dest"; then
-    record 2
+  if printf '%s\n' "$names" | xargs -r sbx rm --force >/dev/null; then
+    report_changed sbx sandboxes "removed $list"
   else
-    if path_exists "$alias_dest"; then
-      clear_dest sbx alias "$alias_dest" || {
-        report_failed sbx alias "failed to replace $(short_path "$alias_dest")"
-        record 1
-      }
-    fi
-    if ! path_exists "$alias_dest"; then
-      mkdir -p "$(dirname "$alias_dest")" && printf '%s\n' "$line" > "$alias_dest" || {
-        report_failed sbx alias "failed to write $(short_path "$alias_dest")"
-        record 1
-      }
-      report_changed sbx alias "installed"
-    fi
+    report_failed sbx sandboxes "some removals failed"
   fi
-
-  install_sbx_rc "$alias_dest"
-  report_stale_sandboxes
 }
 
 install_sbx_rc() {
@@ -482,30 +449,36 @@ install_sbx_rc() {
   if [ -f "$rc" ]; then
     printf '\n# maki sandbox alias\n%s\n' "$source_line" >> "$rc" || {
       report_failed sbx zshrc "failed to update $(short_path "$rc")"
-      return 1
+      return 0
     }
   else
     printf '%s\n' "$source_line" > "$rc" || {
       report_failed sbx zshrc "failed to write $(short_path "$rc")"
-      return 1
+      return 0
     }
   fi
   report_changed sbx zshrc "source line added"
 }
 
-install_approval_profile() {
-  local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" rendered="" status=0
+install_sbx() {
+  local alias_dest="$DEST_HOME/.config/dotagents/maki-sbx.zsh"
 
-  rendered="$(mktemp)" &&
-    sed 's|\$XDG_RUNTIME_DIR|'"$runtime"'|g' "$NONO_SRC/approval-nono-base.json.in" > "$rendered" || {
+  build_sbx
+  set_sbx_secret
+  install_generated sbx alias "alias maki-sbx='$SBX_SRC/run.sh'" "$alias_dest" 644
+  install_sbx_rc "$alias_dest"
+  remove_maki_sandboxes
+}
+
+install_approval_profile() {
+  local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" content
+
+  content="$(sed 's|\$XDG_RUNTIME_DIR|'"$runtime"'|g' "$NONO_SRC/approval-nono-base.json.in")" || {
     report_failed nono "profile approval-nono-base" "failed to render"
-    rm -f "$rendered"
-    return 1
+    return 0
   }
-  install_copy nono "profile approval-nono-base" "$rendered" \
-    "$DEST_HOME/.config/nono/profiles/approval-nono-base.json" 644 || status=$?
-  rm -f "$rendered"
-  return "$status"
+  install_generated nono "profile approval-nono-base" "$content" \
+    "$DEST_HOME/.config/nono/profiles/approval-nono-base.json" 644
 }
 
 start_approval_socket() {
@@ -524,44 +497,42 @@ start_approval_socket() {
     report_unchanged nono "approval socket" "already running"
     return 0
   fi
-  systemctl --user daemon-reload &&
+  if systemctl --user daemon-reload &&
     systemctl --user enable --quiet "$unit" &&
-    systemctl --user restart "$unit" || {
+    systemctl --user restart "$unit"; then
+    report_changed nono "approval socket" "started"
+  else
     report_failed nono "approval socket" "failed to start $unit"
-    return 1
-  }
-  report_changed nono "approval socket" "started"
+  fi
 }
 
 install_approval() {
-  local before="$CHANGED" units_changed=false unit
+  local before units_changed=false unit
 
-  install_copy nono "approval helper" "$NONO_SRC/nono-approval" "$DEST_HOME/.local/bin/nono-approval" 755 || record $?
+  install_copy nono "approval helper" "$NONO_SRC/nono-approval" "$DEST_HOME/.local/bin/nono-approval" 755
+  before="$CHANGED"
   for unit in nono-approval.socket nono-approval@.service; do
-    install_copy nono "unit $unit" "$NONO_SRC/$unit" "$DEST_HOME/.config/systemd/user/$unit" 644 || record $?
+    install_copy nono "unit $unit" "$NONO_SRC/$unit" "$DEST_HOME/.config/systemd/user/$unit" 644
   done
   [ "$CHANGED" -eq "$before" ] || units_changed=true
-  start_approval_socket "$units_changed" || record $?
-  install_approval_profile || record $?
+  start_approval_socket "$units_changed"
+  install_approval_profile
 }
 
 install_nono() {
-  local state="$DEST_HOME/.local/state" file dir name
+  local state="$DEST_HOME/.local/state" file agent
 
-  for file in "$NONO_SRC"/*.json "$NONO_SRC"/*/*.json; do
-    name="$(basename "$file" .json)"
-    install_copy nono "profile $name" "$file" \
-      "$DEST_HOME/.config/nono/profiles/$name.json" 644 || record $?
+  for file in "$NONO_SRC"/*.json; do
+    install_copy nono "profile $(basename "$file" .json)" "$file" \
+      "$DEST_HOME/.config/nono/profiles/$(basename "$file")" 644
   done
-  for dir in "$NONO_SRC"/*/; do
-    name="$(basename "$dir")-nono"
-    install_copy nono "launcher $name" "$NONO_SRC/run.sh" "$DEST_HOME/.local/bin/$name" 755 || record $?
+  for agent in claude maki; do
+    install_copy nono "launcher $agent-nono" "$NONO_SRC/run.sh" "$DEST_HOME/.local/bin/$agent-nono" 755
   done
-  install_copy nono "ssh helper" "$NONO_SRC/nono-ssh" "$DEST_HOME/.local/bin/nono-ssh" 755 || record $?
+  install_copy nono "ssh helper" "$NONO_SRC/nono-ssh" "$DEST_HOME/.local/bin/nono-ssh" 755
   install_approval
 
-  install_tool claude-nono     "$state/claude-nono/CLAUDE.md"     "$state/claude-nono/skills"
-  install_tool claude-nono-gpu "$state/claude-nono-gpu/CLAUDE.md" "$state/claude-nono-gpu/skills"
+  install_tool claude-nono "$state/claude-nono/CLAUDE.md" "$state/claude-nono/skills"
 }
 
 for target in "${TARGETS[@]}"; do

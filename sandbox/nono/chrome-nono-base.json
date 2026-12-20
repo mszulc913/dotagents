@@ -2,7 +2,6 @@
   "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
   "meta": {
     "name": "chrome-nono-base",
-    "version": "1.0.0",
     "description": "Headless Chrome for chrome-devtools-mcp and local app screenshots"
   },
   "filesystem": {
@@ -10,13 +9,10 @@
       "/opt/google/chrome"
     ],
     "allow": [
-      "$XDG_STATE_HOME/nono-chrome-tmp"
+      "$HOME/.cache/chrome-devtools-mcp/chrome-profile"
     ],
     "unix_socket_dir_bind": [
       "$HOME/.cache/chrome-devtools-mcp/chrome-profile"
-    ],
-    "unix_socket_subtree_bind": [
-      "$XDG_STATE_HOME/nono-chrome-tmp"
     ]
   },
   "environment": {
@@ -26,7 +22,18 @@
   },
   "network": {
     "allow_domain": [
-      "registry.npmjs.org"
+      "registry.npmjs.org",
+      "www.google.com",
+      "www.gstatic.com"
+    ],
+    "deny_domain": [
+      "accounts.google.com",
+      "clients2.google.com",
+      "clientservices.googleapis.com",
+      "content-autofill.googleapis.com",
+      "optimizationguide-pa.googleapis.com",
+      "safebrowsing.googleapis.com",
+      "update.googleapis.com"
     ],
     "open_port": [
       3000,

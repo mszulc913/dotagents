@@ -1,9 +1,9 @@
 {
   "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
+  "extends": ["dev-nono", "chrome-nono-base"],
   "meta": {
-    "name": "claude-nono-base",
-    "version": "1.0.0",
-    "description": "Claude Code runtime paths, shared by claude-nono and claude-nono-gpu"
+    "name": "claude-nono",
+    "description": "Claude Code with real OAuth tokens"
   },
   "groups": {
     "include": [
@@ -12,15 +12,18 @@
   },
   "filesystem": {
     "allow": [
-      "$XDG_STATE_HOME/claude/locks",
-      "/tmp/claude-$UID"
+      "$XDG_STATE_HOME/claude-nono",
+      "$XDG_STATE_HOME/claude-nono-tmp",
+      "$XDG_STATE_HOME/claude/locks"
     ],
-    "unix_socket_dir_bind": [
-      "$XDG_RUNTIME_DIR/cc-socks"
+    "unix_socket_subtree_bind": [
+      "$XDG_STATE_HOME/claude-nono-tmp"
     ]
   },
   "environment": {
     "set_vars": {
+      "CLAUDE_CONFIG_DIR": "$XDG_STATE_HOME/claude-nono",
+      "XDG_RUNTIME_DIR": "$XDG_STATE_HOME/claude-nono-tmp",
       "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
     }
   },
@@ -35,10 +38,7 @@
         ]
       },
       "api.anthropic.com",
-      "mcp-proxy.anthropic.com",
-      "api.exa.ai",
-      "api.firecrawl.dev",
-      "developer.uspto.gov"
+      "mcp-proxy.anthropic.com"
     ],
     "listen_port": [0]
   },

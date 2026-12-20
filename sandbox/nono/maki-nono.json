@@ -1,0 +1,59 @@
+{
+  "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
+  "extends": ["dev-nono", "chrome-nono-base"],
+  "meta": {
+    "name": "maki-nono",
+    "description": "Maki with phantom OpenRouter and Mistral keys and real OpenAI OAuth tokens"
+  },
+  "filesystem": {
+    "read": [
+      "$XDG_CONFIG_HOME/maki"
+    ],
+    "allow": [
+      "$XDG_STATE_HOME/maki-nono",
+      "$XDG_STATE_HOME/maki-nono-tmp"
+    ],
+    "allow_file": [
+      "$XDG_CONFIG_HOME/maki/pack-lock.json.lock"
+    ],
+    "unix_socket_subtree_bind": [
+      "$XDG_STATE_HOME/maki-nono-tmp"
+    ]
+  },
+  "environment": {
+    "allow_vars": [
+      "MAKI_LOG",
+      "MAKI_TRUECOLOR",
+      "MAKI_DISABLE_AUTOCOMPACT"
+    ],
+    "set_vars": {
+      "XDG_STATE_HOME": "$XDG_STATE_HOME/maki-nono/state"
+    }
+  },
+  "network": {
+    "allow_domain": [
+      "models.dev",
+      "auth.openai.com",
+      "chatgpt.com",
+      "api.anthropic.com"
+    ],
+    "listen_port": [1455],
+    "credentials": ["openrouter", "mistral"],
+    "custom_credentials": {
+      "openrouter": {
+        "upstream": "https://openrouter.ai/api/v1",
+        "credential_key": "openrouter_api_key",
+        "inject_header": "Authorization",
+        "credential_format": "Bearer {}",
+        "env_var": "OPENROUTER_API_KEY"
+      },
+      "mistral": {
+        "upstream": "https://api.mistral.ai/v1",
+        "credential_key": "mistral_api_key",
+        "inject_header": "Authorization",
+        "credential_format": "Bearer {}",
+        "env_var": "MISTRAL_API_KEY"
+      }
+    }
+  }
+}

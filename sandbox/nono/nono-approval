@@ -12,8 +12,10 @@ from PyQt5.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QPushBut
 MAX_LINE_BYTES = 8192
 MAX_BODY_BYTES = 64 * 1024
 DEFAULT_TIMEOUT_SECS = 60
+MAX_TIMEOUT_SECS = 600
 TIMEOUT_MARGIN_SECS = 2
-CHOICES = (("Allow once", "granted"), ("Allow for session", "allow_session"), ("Deny", "denied"))
+ARM_DELAY_MS = 1000
+CHOICES = (("Allow once", "granted"), ("Deny", "denied"), ("Allow for session", "allow_session"))
 
 
 def read_request(stream):
@@ -37,6 +39,7 @@ class ApprovalDialog(QDialog):
         self.setWindowTitle("nono network approval")
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.decision = "denied"
+        self.armed = False
         self.keyboard_enabled = False
         question = QLabel(f"A sandboxed agent wants to connect to {host}:{port}.")
         question.setTextFormat(Qt.PlainText)
@@ -45,6 +48,7 @@ class ApprovalDialog(QDialog):
         self.buttons = {}
         for label, decision in CHOICES:
             button = QPushButton(label)
+            button.setEnabled(False)
             button.setAutoDefault(False)
             button.setFocusPolicy(Qt.NoFocus)
             button.clicked.connect(lambda _, decision=decision: self.answer(decision))
@@ -54,7 +58,13 @@ class ApprovalDialog(QDialog):
         layout.addWidget(question)
         layout.addLayout(row)
         layout.addWidget(self.hint)
+        QTimer.singleShot(ARM_DELAY_MS, self.arm)
         QTimer.singleShot(timeout_secs * 1000, lambda: self.answer("timeout"))
+
+    def arm(self):
+        self.armed = True
+        for button in self.buttons.values():
+            button.setEnabled(True)
 
     def answer(self, decision):
         self.decision = decision
@@ -69,10 +79,11 @@ class ApprovalDialog(QDialog):
         self.hint.setText("Select with Tab or the arrow keys, then press Enter.")
 
     def keyPressEvent(self, event):
-        if not self.keyboard_enabled and event.key() in (Qt.Key_Return, Qt.Key_Enter):
-            self.enable_keyboard()
-        else:
-            super().keyPressEvent(event)
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and not self.keyboard_enabled:
+            if self.armed:
+                self.enable_keyboard()
+            return
+        super().keyPressEvent(event)
 
 
 def ask(host, port, timeout_secs):
@@ -84,26 +95,32 @@ def ask(host, port, timeout_secs):
 
 def decide(headers, body):
     request = body["request"]
+    if not isinstance(request, dict):
+        raise ValueError("request must be an object")
     if request.get("capability_type") != "network":
         return {"decision": "denied", "reason": "nono-approval answers only network requests"}
     timeout_secs = int(headers.get("x-nono-timeout-secs", DEFAULT_TIMEOUT_SECS)) - TIMEOUT_MARGIN_SECS
-    return ask(str(request["host"]), int(request["port"]), max(1, timeout_secs))
+    return ask(str(request["host"]), int(request["port"]), min(max(1, timeout_secs), MAX_TIMEOUT_SECS))
 
 
-def main():
-    conn = socket.socket(fileno=0)
+def respond(stream):
     try:
-        decision, status = decide(*read_request(conn.makefile("rb"))), "200 OK"
+        response, status = decide(*read_request(stream)), "200 OK"
     except (ValueError, KeyError, TypeError) as error:
-        decision, status = {"decision": "denied", "reason": str(error)}, "400 Bad Request"
-    payload = json.dumps(decision).encode()
+        response, status = {"decision": "denied", "reason": str(error)}, "400 Bad Request"
+    payload = json.dumps(response).encode()
     head = (
         f"HTTP/1.1 {status}\r\n"
         "Content-Type: application/json\r\n"
         f"Content-Length: {len(payload)}\r\n"
         "Connection: close\r\n\r\n"
     )
-    conn.sendall(head.encode() + payload)
+    return head.encode() + payload
+
+
+def main():
+    conn = socket.socket(fileno=0)
+    conn.sendall(respond(conn.makefile("rb")))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 [Unit]
-Description=nono network approval dialog
+Description=nono network approval socket
 
 [Socket]
 ListenStream=%t/nono-approval/approval.sock

@@ -3,8 +3,7 @@
   "extends": ["default", "approval-nono-base"],
   "meta": {
     "name": "dev-nono",
-    "version": "1.0.0",
-    "description": "Dev sandbox: ~/git, dev caches, env and network allowlists, a dialog for other hosts, AF_UNIX isolation"
+    "description": "Dev sandbox: r+w cwd, read-only ~/git, its own tool caches"
   },
   "groups": {
     "include": [
@@ -21,22 +20,11 @@
     "access": "readwrite"
   },
   "filesystem": {
-    "allow": [
-      "$HOME/git",
-      "$HOME/.cache",
-      "$XDG_CACHE_HOME",
-      "$HOME/.local/share/uv/python",
-      "$HOME/.npm",
-      "$HOME/.local/share/pnpm/store",
-      "$HOME/.cargo/registry",
-      "$HOME/.cargo/git",
-      "$HOME/.triton",
-      "$HOME/.nv"
+    "read": [
+      "$HOME/git"
     ],
-    "allow_file": [
-      "$HOME/.cargo/.package-cache",
-      "$HOME/.cargo/.package-cache-mutate",
-      "$HOME/.cargo/.global-cache"
+    "allow": [
+      "$HOME/.cache/dev-nono"
     ]
   },
   "linux": {
@@ -72,11 +60,9 @@
       "XDG_CONFIG_HOME",
       "XDG_DATA_HOME",
       "XDG_STATE_HOME",
-      "XDG_CACHE_HOME",
       "FNM_*",
       "PNPM_HOME",
       "COREPACK_*",
-      "CARGO_HOME",
       "RUSTUP_HOME",
       "UV_*",
       "CUDACXX",
@@ -91,7 +77,16 @@
       "*_KEY_*",
       "*APIKEY*"
     ],
-    "case_insensitive_vars": true
+    "case_insensitive_vars": true,
+    "set_vars": {
+      "XDG_CACHE_HOME": "$HOME/.cache/dev-nono",
+      "UV_PYTHON_INSTALL_DIR": "$HOME/.cache/dev-nono/uv-python",
+      "npm_config_cache": "$HOME/.cache/dev-nono/npm",
+      "npm_config_store_dir": "$HOME/.cache/dev-nono/pnpm-store",
+      "CARGO_HOME": "$HOME/.cache/dev-nono/cargo",
+      "TRITON_CACHE_DIR": "$HOME/.cache/dev-nono/triton",
+      "CUDA_CACHE_PATH": "$HOME/.cache/dev-nono/nv"
+    }
   },
   "network": {
     "network_profile": "developer",
@@ -105,6 +100,9 @@
       "hf.co",
       "*.hf.co",
       "mcp.exa.ai",
+      "api.exa.ai",
+      "api.firecrawl.dev",
+      "developer.uspto.gov",
       "mlcommons.org",
       "s3.amazonaws.com",
       "www.openslr.org"
