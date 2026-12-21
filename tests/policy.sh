@@ -27,7 +27,7 @@ for file in "$XDG_CONFIG_HOME"/nono/profiles/*.json; do
 done
 
 for profile in claude-nono maki-nono; do
-  for overlay in none gpu-nono-base push-nono-base; do
+  for overlay in none gpu-nono-base push-nono-base android-nono-base; do
     args=(--profile "$profile")
     [ "$overlay" = none ] || args+=(--extends "$overlay")
     label="$profile+$overlay"
@@ -35,12 +35,18 @@ for profile in claude-nono maki-nono; do
     expect allowed "$label: write workdir" "${args[@]}" --path "$home" --op write
     for path in "$HOME/.config/nono" "$HOME/.local/bin" "$HOME/.config/systemd/user" \
       "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/git" "$HOME/.cache" "$HOME/.npm" \
-      "$HOME/.local/share/uv/python" "$HOME/.local/share/pnpm/store" "$HOME/.cargo/registry"; do
+      "$HOME/.local/share/uv/python" "$HOME/.local/share/pnpm/store" "$HOME/.cargo/registry" \
+      "$HOME/develop/flutter" "$HOME/.config/flutter" "$HOME/.pub-cache" \
+      "$HOME/develop/android-sdk" "$HOME/.gradle"; do
       expect denied "$label: write $path" "${args[@]}" --path "$path" --op write
     done
     expect denied "$label: read ~/.ssh" "${args[@]}" --path "$HOME/.ssh" --op read
+    expect denied "$label: read ~/.android" "${args[@]}" --path "$HOME/.android" --op read
     expect denied "$label: docker socket" "${args[@]}" --unix-socket /run/docker.sock
     expect denied "$label: session bus" "${args[@]}" --unix-socket "$runtime/bus"
+    if [ -S "${SSH_AUTH_SOCK:-}" ]; then
+      expect denied "$label: your ssh-agent" "${args[@]}" --unix-socket "$SSH_AUTH_SOCK"
+    fi
     expect denied "$label: unlisted host" "${args[@]}" --host example.invalid
   done
 done

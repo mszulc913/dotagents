@@ -1,0 +1,13 @@
+// Java ignores HTTPS_PROXY, and the nono proxy password changes each session.
+def proxy = System.getenv('HTTPS_PROXY')
+if (proxy) {
+    def uri = new URI(proxy)
+    def (user, password) = uri.userInfo.split(':', 2)
+    ['http', 'https'].each { scheme ->
+        System.setProperty("${scheme}.proxyHost", uri.host)
+        System.setProperty("${scheme}.proxyPort", uri.port.toString())
+        System.setProperty("${scheme}.proxyUser", user)
+        System.setProperty("${scheme}.proxyPassword", password)
+    }
+    System.setProperty('jdk.http.auth.tunneling.disabledSchemes', '')
+}

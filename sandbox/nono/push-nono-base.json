@@ -2,25 +2,21 @@
   "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
   "meta": {
     "name": "push-nono-base",
-    "description": "git push through the host ssh-agent, gh with the host token added by the proxy"
+    "description": "git push and gh over HTTPS with the github_token from the nono keystore, added by the proxy"
   },
   "filesystem": {
     "allow": [
-      "$XDG_STATE_HOME/nono-ssh",
       "$XDG_STATE_HOME/nono-gh"
-    ],
-    "unix_socket": [
-      "$SSH_AUTH_SOCK"
     ]
   },
   "environment": {
-    "allow_vars": [
-      "SSH_AUTH_SOCK"
-    ],
     "set_vars": {
-      "GIT_SSH_COMMAND": "$HOME/.local/bin/nono-ssh",
-      "GIT_SSH_KNOWN_HOSTS": "$XDG_STATE_HOME/nono-ssh/known_hosts",
-      "GH_CONFIG_DIR": "$XDG_STATE_HOME/nono-gh"
+      "GH_CONFIG_DIR": "$XDG_STATE_HOME/nono-gh",
+      "GIT_CONFIG_COUNT": "2",
+      "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+      "GIT_CONFIG_VALUE_0": "git@github.com:",
+      "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
+      "GIT_CONFIG_VALUE_1": "ssh://git@github.com/"
     }
   },
   "network": {
@@ -28,21 +24,22 @@
       "github.com"
     ],
     "credentials": [
-      "github"
+      "github",
+      "github_git"
     ],
     "custom_credentials": {
       "github": {
         "upstream": "https://api.github.com",
-        "credential_key": "cmd://github",
+        "credential_key": "github_token",
         "env_var": "GH_TOKEN",
         "credential_format": "token {}",
         "phantom_format": "ghp_{}"
+      },
+      "github_git": {
+        "upstream": "https://github.com",
+        "credential_key": "github_token",
+        "credential_format": "token {}"
       }
-    }
-  },
-  "credential_capture": {
-    "github": {
-      "command": ["gh", "auth", "token"]
     }
   }
 }

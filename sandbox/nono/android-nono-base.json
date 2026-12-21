@@ -1,0 +1,42 @@
+{
+  "$schema": "https://nono.sh/schemas/nono-profile.schema.json",
+  "meta": {
+    "name": "android-nono-base",
+    "description": "Read-only Android SDK, Flutter, Gradle and Android state in ~/.cache/dev-nono, a KVM emulator on its own adb port"
+  },
+  "filesystem": {
+    "read": [
+      "$HOME/develop/android-sdk",
+      "$HOME/.config/flutter",
+      "/etc/java-*-openjdk"
+    ],
+    "allow_file": [
+      "/dev/kvm"
+    ]
+  },
+  "environment": {
+    "set_vars": {
+      "ANDROID_HOME": "$HOME/develop/android-sdk",
+      "ANDROID_USER_HOME": "$HOME/.cache/dev-nono/android",
+      "ANDROID_ADB_SERVER_PORT": "5038",
+      "GRADLE_USER_HOME": "$HOME/.cache/dev-nono/gradle",
+      "PUB_CACHE": "$HOME/.cache/dev-nono/pub-cache",
+      "FLUTTER_SUPPRESS_ANALYTICS": "true",
+      "DASH__SUPPRESS_ANALYTICS": "true"
+    }
+  },
+  "network": {
+    "allow_domain": [
+      "dl.google.com",
+      "maven.google.com",
+      "services.gradle.org",
+      "pub.dev",
+      "storage.googleapis.com"
+    ],
+    "open_port": [
+      5038,
+      5580,
+      5581
+    ]
+  }
+}

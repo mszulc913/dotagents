@@ -21,7 +21,9 @@
   },
   "filesystem": {
     "read": [
-      "$HOME/git"
+      "$HOME/git",
+      "/usr/include",
+      "/usr/libexec/gcc"
     ],
     "allow": [
       "$HOME/.cache/dev-nono"

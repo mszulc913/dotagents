@@ -23,14 +23,32 @@ Targets:
           maki-sbx alias sourced from ~/.zshrc. SBX_NO_CACHE=1 rebuilds all
           layers and upgrades maki.
   nono    copies the nono profiles, the claude-nono and maki-nono launchers and
-          the nono-ssh and nono-approval helpers, links AGENTS.md and skills
-          for the sandboxed Claude, and starts the nono-approval socket.
+          the nono-approval helper, links AGENTS.md and skills for the
+          sandboxed Claude, and starts the nono-approval socket.
           The copies keep the sandbox from editing its own policy. The
           sandbox can write the cwd, not the rest of ~/git, and keeps its
           tool caches in ~/.cache/dev-nono.
-          Launcher flags: --gpu (CUDA), --push (git push and gh; the proxy
-          adds the gh token), --allow-all-domains. A host outside the
-          allowlist opens a dialog: allow once, deny, or allow for the session.
+          Launcher flags: --gpu (CUDA), --push, --android, --allow-all-domains.
+          --push lets git push and gh use one GitHub token. Make a
+          fine-grained token for only the repos the agent needs. Give it
+          read and write access to Contents and Pull requests. Store it in
+          the nono keystore:
+            secret-tool store --label=nono service nono username github_token target default
+          The proxy adds the token to requests to github.com and
+          api.github.com, so the sandbox never sees it. Git uses HTTPS also
+          for git@github.com: remotes. The sandbox has no SSH access, so it
+          cannot push to other hosts. --android lets the sandbox read
+          ~/develop/android-sdk and run an emulator with KVM. Its adb server
+          uses port 5038 and its emulator ports 5580-5581. The sandbox cannot
+          install SDK packages, so install them on the host. The launcher
+          copies new Gradle distributions from ~/.gradle/wrapper/dists. A
+          Gradle init script in ~/.cache/dev-nono/gradle/init.d gives Gradle
+          the proxy settings of each session. If ~/develop/flutter exists,
+          --android copies it to ~/.cache/dev-nono/flutter when its git
+          revision changes and puts the copy first in PATH. The copy needs as
+          much disk as the SDK. The sandbox cannot read or write the original.
+          A host outside the allowlist opens a dialog: allow once, deny, or
+          allow for the session.
   all     all of the above
 
 Without a target, install.sh asks about each one; an empty answer installs it.
@@ -529,7 +547,8 @@ install_nono() {
   for agent in claude maki; do
     install_copy nono "launcher $agent-nono" "$NONO_SRC/run.sh" "$DEST_HOME/.local/bin/$agent-nono" 755
   done
-  install_copy nono "ssh helper" "$NONO_SRC/nono-ssh" "$DEST_HOME/.local/bin/nono-ssh" 755
+  install_copy nono "gradle proxy" "$NONO_SRC/nono-proxy.gradle" \
+    "$DEST_HOME/.cache/dev-nono/gradle/init.d/nono-proxy.gradle" 644
   install_approval
 
   install_tool claude-nono "$state/claude-nono/CLAUDE.md" "$state/claude-nono/skills"

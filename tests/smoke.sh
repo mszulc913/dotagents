@@ -24,9 +24,9 @@ expect_exit() {
 expect_exit 0 skills mcp nono
 expect_exit 0 skills mcp nono
 
-[ "$(ls "$bin")" = "$(printf '%s\n' claude-nono maki-nono nono-approval nono-ssh)" ] ||
+[ "$(ls "$bin")" = "$(printf '%s\n' claude-nono maki-nono nono-approval)" ] ||
   fail "unexpected files in ~/.local/bin: $(ls "$bin" | tr '\n' ' ')"
-for file in "$profiles/dev-nono.json" "$bin/claude-nono" "$bin/nono-ssh"; do
+for file in "$profiles/dev-nono.json" "$bin/claude-nono"; do
   [ -f "$file" ] && [ ! -L "$file" ] || fail "$file is not a regular file"
 done
 [ "$(stat -c %a "$profiles/dev-nono.json")" = 644 ] || fail "profile mode is not 644"
